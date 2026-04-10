@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resume Editor</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    /* ── RESET & BASE ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f1117;
+      --surface: #181c25;
+      --surface2: #1f2435;
+      --border: #2a3045;
+      --accent: #3d6b84;
+      --accent-hover: #4d82a0;
+      --accent-light: #e8f0f5;
+      --text: #e2e8f0;
+      --text-dim: #8892a4;
+      --text-dimmer: #4a5568;
+      --danger: #e05c6a;
+      --success: #4caf7d;
+      --resume-accent: #3d6b84;
+      --resume-ink: #1a1a1a;
+      --resume-mid: #555;
+      --resume-rule: #d0dce4;
+      --font-ui: 'DM Sans', sans-serif;
+      --font-display: 'Cormorant Garamond', serif;
+      --radius: 6px;
+      --shadow: 0 4px 24px rgba(0,0,0,0.4);
+    }
+
+    html, body { height: 100%; overflow: hidden; }
+
+    body {
+      font-family: var(--font-ui);
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── TOPBAR ── */
+    #topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      height: 52px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      z-index: 100;
+    }
+
+    #topbar .brand {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text);
+      letter-spacing: 0.02em;
+    }
+    #topbar .brand span { color: var(--accent); }
+
+    #topbar .actions { display: flex; gap: 10px; align-items: center; }
+
+    .btn {
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 16px;
+      border-radius: var(--radius);
+      border: none;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      letter-spacing: 0.03em;
+    }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { background: var(--surface2); color: var(--text); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:active { transform: scale(0.98); }
+
+    .btn-danger {
+      background: transparent;
+      color: var(--danger);
+      border: 1px solid rgba(224,92,106,0.3);
+      font-size: 11px;
+      padding: 4px 10px;
+    }
+    .btn-danger:hover { background: rgba(224,92,106,0.1); }
+
+    .btn-add {
+      background: rgba(61,107,132,0.15);
+      color: var(--accent);
+      border: 1px dashed rgba(61,107,132,0.4);
+      font-size: 11.5px;
+      width: 100%;
+      padding: 8px;
+      margin-top: 8px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-family: var(--font-ui);
+      transition: all 0.15s;
+    }
+    .btn-add:hover { background: rgba(61,107,132,0.25); border-color: var(--accent); }
+
+    /* ── LAYOUT ── */
+    #workspace {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── EDITOR PANEL ── */
+    #editor-panel {
+      width: 360px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #editor-panel::-webkit-scrollbar { width: 5px; }
+    #editor-panel::-webkit-scrollbar-track { background: transparent; }
+    #editor-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    .editor-section {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .editor-section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.1s;
+    }
+    .editor-section-header:hover { background: var(--surface2); }
+
+    .editor-section-header .section-label {
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .editor-section-header .chevron {
+      font-size: 10px;
+      color: var(--text-dimmer);
+      transition: transform 0.2s;
+    }
+    .editor-section-header.open .chevron { transform: rotate(180deg); }
+
+    .editor-section-body {
+      padding: 4px 16px 14px;
+      display: none;
+    }
+    .editor-section-body.open { display: block; }
+
+    /* ── FORM FIELDS ── */
+    .field-group { margin-bottom: 10px; }
+    .field-group label {
+      display: block;
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--text-dim);
+      margin-bottom: 4px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .field-group input,
+    .field-group textarea {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 12.5px;
+      font-weight: 300;
+      padding: 7px 10px;
+      outline: none;
+      transition: border-color 0.15s;
+      resize: vertical;
+    }
+    .field-group input:focus,
+    .field-group textarea:focus { border-color: var(--accent); }
+    .field-group textarea { min-height: 62px; line-height: 1.5; }
+
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    /* ── JOB CARD IN EDITOR ── */
+    .job-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+    .job-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      background: rgba(255,255,255,0.02);
+      border-bottom: 1px solid var(--border);
+    }
+    .job-card-header .job-card-title {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text);
+    }
+    .job-card-body { padding: 10px 12px; }
+
+    /* ── APPENDIX CARD ── */
+    .appendix-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 8px;
+      padding: 8px 10px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: start;
+      gap: 8px;
+    }
+    .appendix-fields { display: flex; flex-direction: column; gap: 6px; }
+
+    /* ── SKILL TAGS EDITOR ── */
+    .skill-group-editor { margin-bottom: 12px; }
+    .skill-group-editor .skill-group-name {
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 5px;
+    }
+    .skill-tags-input {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      padding: 6px 10px;
+      outline: none;
+    }
+    .skill-tags-input:focus { border-color: var(--accent); }
+    .skill-hint { font-size: 10px; color: var(--text-dimmer); margin-top: 3px; }
+
+    /* ── PREVIEW PANEL ── */
+    #preview-panel {
+      flex: 1;
+      background: #888;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 32px 24px;
+      gap: 0;
+    }
+
+    #preview-panel::-webkit-scrollbar { width: 6px; }
+    #preview-panel::-webkit-scrollbar-track { background: transparent; }
+    #preview-panel::-webkit-scrollbar-thumb { background: #666; border-radius: 3px; }
+
+    /* ── RESUME PREVIEW ── */
+    #resume-preview {
+      width: 8.5in;
+      min-height: 11in;
+      background: #fff;
+      box-shadow: 0 8px 48px rgba(0,0,0,0.5);
+      display: grid;
+      grid-template-columns: 2.15in 1fr;
+      font-family: var(--font-ui);
+      transform-origin: top center;
+    }
+
+    /* Scale preview to fit viewport */
+    #preview-wrapper {
+      transform-origin: top center;
+    }
+
+    /* ── RESUME SIDEBAR ── */
+    .r-sidebar {
+      background: var(--resume-accent);
+      padding: 0.48in 0.36in;
+      display: flex;
+      flex-direction: column;
+      gap: 0.26in;
+    }
+    .r-sidebar-name { border-bottom: 1px solid rgba(255,255,255,0.25); padding-bottom: 0.2in; }
+    .r-name-first {
+      font-family: var(--font-display); font-weight: 600;
+      font-size: 28pt; color: #fff; line-height: 1; display: block;
+    }
+    .r-name-last {
+      font-family: var(--font-display); font-weight: 400;
+      font-size: 28pt; color: rgba(255,255,255,0.72); line-height: 1; display: block;
+    }
+    .r-section-title {
+      font-weight: 500; font-size: 6.5pt; letter-spacing: 0.18em;
+      text-transform: uppercase; color: rgba(255,255,255,0.52); margin-bottom: 0.08in;
+    }
+    .r-contact-item { font-size: 7.8pt; color: rgba(255,255,255,0.88); line-height: 1.6; font-weight: 300; display: block; }
+    .r-skill-group-label {
+      font-size: 7pt; font-weight: 500; color: rgba(255,255,255,0.52);
+      letter-spacing: 0.05em; margin-top: 0.09in; margin-bottom: 0.04in; text-transform: uppercase;
+    }
+    .r-skill-tag {
+      display: inline-block; background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.9);
+      font-size: 7.2pt; font-weight: 400; padding: 2px 6px; margin: 2px 2px 2px 0;
+      border-radius: 2px; line-height: 1.5;
+    }
+    .r-cert-item { font-size: 7.5pt; color: rgba(255,255,255,0.86); line-height: 1.55; font-weight: 300; margin-bottom: 0.06in; }
+    .r-cert-item strong { display: block; font-weight: 500; color: #fff; font-size: 7.8pt; }
+    .r-edu-item { font-size: 7.5pt; color: rgba(255,255,255,0.86); line-height: 1.55; font-weight: 300; margin-bottom: 0.06in; }
+    .r-edu-item strong { display: block; font-weight: 500; color: #fff; font-size: 7.8pt; }
+
+    /* ── RESUME MAIN ── */
+    .r-main {
+      padding: 0.46in 0.5in;
+      display: flex;
+      flex-direction: column;
+      gap: 0.15in;
+    }
+    .r-summary {
+      background: var(--accent-light);
+      border-left: 3px solid var(--resume-accent);
+      padding: 0.1in 0.13in;
+    }
+    .r-summary p { font-size: 7.8pt; line-height: 1.65; color: var(--resume-ink); font-weight: 300; }
+    .r-section-header { display: flex; align-items: center; gap: 0.1in; margin-bottom: 0.08in; }
+    .r-section-header h2 {
+      font-family: var(--font-display); font-weight: 500;
+      font-size: 12.5pt; color: var(--resume-accent); letter-spacing: 0.02em; white-space: nowrap;
+    }
+    .r-rule { flex: 1; height: 1px; background: var(--resume-rule); }
+    .r-job { margin-bottom: 0.1in; }
+    .r-job-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.02in; }
+    .r-job-title { font-weight: 500; font-size: 8.3pt; color: var(--resume-ink); }
+    .r-job-date { font-size: 7pt; color: var(--resume-mid); font-weight: 300; white-space: nowrap; }
+    .r-job-company { font-size: 7.2pt; color: var(--resume-accent); font-weight: 400; margin-bottom: 0.03in; }
+    .r-job ul { list-style: none; padding: 0; }
+    .r-job ul li {
+      font-size: 7.4pt; color: var(--resume-mid); line-height: 1.5; font-weight: 300;
+      position: relative; padding-left: 0.1in;
+    }
+    .r-job ul li::before { content: '\2013'; position: absolute; left: 0; color: var(--resume-accent); }
+    .r-appendix-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.07in 0.18in; }
+    .r-appendix-item .r-app-title { font-size: 7.5pt; font-weight: 500; color: var(--resume-ink); }
+    .r-appendix-item .r-app-company { font-size: 7pt; color: var(--resume-accent); font-weight: 400; }
+    .r-appendix-item .r-app-date { font-size: 6.8pt; color: var(--resume-mid); font-weight: 300; }
+
+    /* ── STATUS BAR ── */
+    #statusbar {
+      height: 26px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+    .status-item { font-size: 10.5px; color: var(--text-dimmer); }
+    .status-item span { color: var(--text-dim); }
+
+    /* ── TOAST ── */
+    #toast {
+      position: fixed;
+      bottom: 40px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--success);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 8px 20px;
+      border-radius: 20px;
+      opacity: 0;
+      transition: all 0.3s ease;
+      pointer-events: none;
+      z-index: 999;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* scrollbar for preview */
+    #preview-panel::-webkit-scrollbar { width: 8px; }
+    #preview-panel::-webkit-scrollbar-track { background: #777; }
+    #preview-panel::-webkit-scrollbar-thumb { background: #555; border-radius: 4px; }
+  </style>
+</head>
+<body>
+
+  <!-- TOPBAR -->
+  <div id="topbar">
+    <div class="brand">Resume<span>Editor</span></div>
+    <div class="actions">
+      <button class="btn btn-ghost" onclick="App.resetToDefault()">Reset to Default</button>
+      <button class="btn btn-primary" onclick="App.exportPDF()">⬇ Export PDF</button>
+    </div>
+  </div>
+
+  <!-- WORKSPACE -->
+  <div id="workspace">
+
+    <!-- EDITOR PANEL -->
+    <div id="editor-panel">
+
+      <!-- Contact -->
+      <div class="editor-section" id="sec-contact">
+        <div class="editor-section-header open" onclick="App.toggleSection('contact')">
+          <span class="section-label">Contact Info</span>
+          <span class="chevron">▼</span>
+        </div>
+        <div class="editor-section-body open" id="body-contact">
+          <div class="field-row">
+            <div class="field-group">
+              <label>First Name</label>
+              <input type="text" id="f-firstName" oninput="App.update()" />
+            </div>
+            <div class="field-group">
+              <label>Last Name</label>
+              <input type="text" id="f-lastName" oninput="App.update()" />
+            </div>
+          </div>
+          <div class="field-group">
+            <label>Location</label>
+            <input type="text" id="f-location" oninput="App.update()" />
+          </div>
+          <div class="field-group">
+            <label>Email</label>
+            <input type="email" id="f-email" oninput="App.update()" />
+          </div>
+          <div class="field-group">
+            <label>Phone</label>
+            <input type="text" id="f-phone" oninput="App.update()" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Summary -->
+      <div class="editor-section" id="sec-summary">
+        <div class="editor-section-header open" onclick="App.toggleSection('summary')">
+          <span class="section-label">Professional Summary</span>
+          <span class="chevron">▼</span>
+        </div>
+        <div class="editor-section-body open" id="body-summary">
+          <div class="field-group">
+            <textarea id="f-summary" rows="5" oninput="App.update()"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Skills -->
+      <div class="editor-section" id="sec-skills">
+        <div class="editor-section-header" onclick="App.toggleSection('skills')">
+          <span class="section-label">Skills</span>
+          <span class="chevron">▼</span>
+        </div>
+        <div class="editor-section-body" id="body-skills">
+          <div id="skills-editor-container"></div>
+        </div>
+      </div>
+
+      <!-- Experience -->
+      <div class="editor-section" id="sec-experience">
+        <div class="editor-section-header open" onclick="App.toggleSection('experience')">
+          <span class="section-label">Professional Experience</span>
+          <span class="chevron">▼</span>
+        </div>
+        <div class="editor-section-body open" id="body-experience">
+          <div id="jobs-editor-container"></div>
+          <button class="btn-add" onclick="App.addJob()">+ Add Position</button>
+        </div>
+      </div>
+
+      <!-- Appendix -->
+      <div class="editor-section" id="sec-appendix">
+        <div class="editor-section-header" onclick="App.toggleSection('appendix')">
+          <span class="section-label">Additional History</span>
+          <span class="chevron">▼</span>
+        </div>
+        <div class="editor-section-body" id="body-appendix">
+          <div id="appendix-editor-container"></div>
+          <button class="btn-add" onclick="App.addAppendixItem()">+ Add Entry</button>
+        </div>
+      </div>
+
+      <!-- Certifications -->
+      <div class="editor-section" id="sec-certs">
+        <div class="editor-section-header" onclick="App.toggleSection('certs')">
+          <span class="section-label">Certifications</span>
+          <span class="chevron">▼</span>
+        </div>
+        <div class="editor-section-body" id="body-certs">
+          <div id="certs-editor-container"></div>
+          <button class="btn-add" onclick="App.addCert()">+ Add Certification</button>
+        </div>
+      </div>
+
+      <!-- Education -->
+      <div class="editor-section" id="sec-education">
+        <div class="editor-section-header" onclick="App.toggleSection('education')">
+          <span class="section-label">Education</span>
+          <span class="chevron">▼</span>
+        </div>
+        <div class="editor-section-body" id="body-education">
+          <div id="edu-editor-container"></div>
+          <button class="btn-add" onclick="App.addEdu()">+ Add Entry</button>
+        </div>
+      </div>
+
+    </div><!-- /editor-panel -->
+
+    <!-- PREVIEW PANEL -->
+    <div id="preview-panel">
+      <div id="preview-wrapper">
+        <div id="resume-preview">
+          <!-- populated by app.js -->
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /workspace -->
+
+  <!-- STATUSBAR -->
+  <div id="statusbar">
+    <div class="status-item">Preview scale: <span id="stat-scale">100%</span></div>
+    <div class="status-item">Last updated: <span id="stat-time">—</span></div>
+  </div>
+
+  <div id="toast">PDF exported successfully!</div>
+
+  <script src="app.js"></script>
+</body>
+</html>
